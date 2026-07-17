@@ -159,19 +159,6 @@ Linux
 
 ---
 
-# 📸 Một số hình ảnh
-
-(Thêm ảnh giao diện Android)
-
-(Thêm ERD)
-
-(Thêm Use Case)
-<img width="945" height="755" alt="image" src="https://github.com/user-attachments/assets/1ac28186-4247-4aa3-9f56-1838082d0d44" />
-
-(Thêm Activity Diagram)
-
----
-
 # 📚 Quản lý Thuê Thiết Bị - API Documentation
 
 Đây là tài liệu hướng dẫn sử dụng các Endpoint xác thực (Authentication) cho dự án Quản lý Thuê Thiết Bị. 
