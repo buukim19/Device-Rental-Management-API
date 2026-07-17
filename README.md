@@ -1,4 +1,160 @@
-# Quản lý Thuê Thiết Bị - API Documentation
+# 🚀 Device Rental Management API
+
+Backend của hệ thống **Quản lý Thuê Thiết Bị** được xây dựng bằng **Spring Boot**, cung cấp RESTful API phục vụ ứng dụng Android và Web quản lý thuê thiết bị.
+
+---
+
+# 📖 Giới thiệu
+
+Hệ thống hỗ trợ doanh nghiệp quản lý:
+
+- Quản lý thiết bị
+- Quản lý danh mục
+- Quản lý khách hàng
+- Quản lý hợp đồng thuê
+- Gia hạn hợp đồng
+- Thanh lý hợp đồng
+- Giao nhận thiết bị
+- Bảo trì
+- QR Code
+- Thông báo Firebase
+- Upload hình ảnh
+- Dashboard thống kê
+
+---
+
+# 👨‍💻 Công nghệ sử dụng
+
+| Công nghệ | Phiên bản |
+|-----------|-----------|
+| Java | 21 |
+| Spring Boot | 3.x |
+| Spring Security | JWT |
+| Spring Data JPA | Hibernate |
+| MySQL | 8.x |
+| Gradle | Latest |
+| Firebase | Cloud Messaging |
+| Cloudflare R2 | Image Storage |
+| Docker | Deployment |
+
+---
+
+# 🏗️ Kiến trúc hệ thống
+
+Controller
+↓
+Service
+↓
+Repository
+↓
+MySQL Database
+
+Authentication sử dụng JWT.
+
+---
+
+# 📂 Cấu trúc project
+
+src/
+
+├── controller/
+
+├── service/
+
+├── repository/
+
+├── entity/
+
+├── dto/
+
+├── config/
+
+├── security/
+
+├── exception/
+
+├── util/
+
+└── resources/
+
+---
+
+# 🗄️ Database
+
+MySQL
+
+Các bảng chính:
+
+- Người dùng
+- Vai trò
+- Thiết bị
+- Danh mục
+- Loại thiết bị
+- Hợp đồng
+- Chi tiết hợp đồng
+- Thanh lý
+- Gia hạn
+- Bảo trì
+- Kho
+- Thông báo
+- Giỏ hàng
+- Địa chỉ giao hàng
+
+---
+
+# ⚙️ Chạy project
+
+## Clone
+
+git clone https://github.com/buukim19/Device-Rental-Management-API.git
+
+---
+
+## Database
+
+Tạo database MySQL
+
+Import file SQL
+
+---
+
+## Cấu hình
+
+Tạo file
+
+.env
+
+hoặc
+
+application.properties
+
+---
+
+## Run
+
+Windows
+
+gradlew.bat bootRun
+
+Linux
+
+./gradlew bootRun
+
+---
+
+# 👥 Thành viên
+
+| MSSV | Họ tên | Công việc |
+|------|---------|-----------|
+| 2001230354 | **Kống Bửu Kim** | Quản lý hợp đồng thuê, Gia hạn hợp đồng, Thanh lý hợp đồng |
+| ... | Hoàng Vũ | Authentication, Dashboard, QR Code, Upload ảnh, Firebase Notification |
+| ... | Thành viên khác | Quản lý thiết bị |
+| ... | Thành viên khác | Mobile App |
+| ... | Thành viên khác | Database |
+
+---
+
+# 📚 Quản lý Thuê Thiết Bị - API Documentation
 
 Đây là tài liệu hướng dẫn sử dụng các Endpoint xác thực (Authentication) cho dự án Quản lý Thuê Thiết Bị. 
 
@@ -1807,26 +1963,3 @@ Chỉ cho phép Admin hoặc Người dùng sở hữu xem chữ ký của họ.
 | 70 | GET | `/api/admin/hop-dong/{id}/chu-ky` | Lấy thông tin chữ ký điện tử | ADMIN |
 | — | GET | `/uploads/qrcode/{file}.png` | Truy cập ảnh QR (static) | Public |
 
- # # #   A P I   Q u �n   l �   B �o   T r � 
- -   * * G E T   / a p i / b a o - t r i * * :   L �y   d a n h   s � c h   p h i �u   b �o   t r �   ( c �   p h � n   t r a n g ,   l �c   t h e o   t r a n g T h a i I d ,   k e y w o r d ,   n g u o i D u n g I d ) . 
- -   * * G E T   / a p i / b a o - t r i / { i d } * * :   L �y   c h i   t i �t   p h i �u   b �o   t r �   ( b a o   g �m   H �p   �n g ,   T h i �t   b �,   H � n h   �n h   g h i   n h �n   v �   b � n   g i a o ) . 
- -   * * G E T   / a p i / b a o - t r i / t h o n g - k e * * :   ( C h �  A d m i n )   T h �n g   k �   t �n g   c h i   p h �   b �o   t r �   t h e o   t �n g   l o �i . 
- -   * * P O S T   / a p i / b a o - t r i * * :   K T V / A d m i n   t �o   p h i �u   b �o   t r �   m �i   ( t r u y �n   t h i e t B i I d ,   h o p D o n g I d ,   l o a i B a o T r i I d ,   n o i D u n g B a o T r i . . . ) . 
- -   * * P U T   / a p i / b a o - t r i / { i d } / x a c - n h a n * * :   K T V   x � c   n h �n   t i �p   n h �n   y � u   c �u   b �o   t r �   ( C h u y �n   t r �n g   t h � i   4   - >   1 ) . 
- -   * * P O S T   / a p i / b a o - t r i / { i d } / g h i - n h a n - s u - c o * * :   K T V   u p l o a d   m �n g   l i n k   �n h   g h i   n h �n   s �  c �  ( C h u y �n   t r �n g   t h � i   1   - >   5 ) . 
- -   * * P O S T   / a p i / b a o - t r i / { i d } / h o a n - t h a n h * * :   K T V   u p l o a d   m �n g   l i n k   �n h   b � n   g i a o ,   c �p   n h �t   c h i   p h � ,   n �i   d u n g   ( C h u y �n   t r �n g   t h � i   5   - >   2 ) .  
- 
-
----
-
-## 📚 Tài Liệu API Chi Tiết (Mới cập nhật)
-Vui lòng tham khảo các file tài liệu Markdown chi tiết cho từng nhóm API dưới đây:
-
-1. [API Admin Hợp Đồng](./docs/API_AdminHopDong.md)
-2. [API Hợp Đồng Khách Hàng](./docs/API_HopDong.md)
-3. [API Quản Lý Bảo Trì](./docs/API_BaoTri.md)
-4. [API Địa Chỉ Giao Hàng](./docs/API_DiaChi.md)
-5. [API Điều Khoản Mẫu](./docs/API_DieuKhoanMau.md)
-6. [API Giỏ Hàng](./docs/API_GioHang.md)
-7. [API Kho Bãi](./docs/API_Kho.md)
-8. [API Người Dùng (Thiết lập PIN)](./docs/API_User.md)
