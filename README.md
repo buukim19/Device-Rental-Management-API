@@ -2,6 +2,11 @@
 
 Backend của hệ thống **Quản lý Thuê Thiết Bị** được xây dựng bằng **Spring Boot**, cung cấp RESTful API phục vụ ứng dụng Android và Web quản lý thuê thiết bị.
 
+![Java](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.x-brightgreen)
+![SQL Server](https://img.shields.io/badge/SQL_Server-2019-red)
+![JWT](https://img.shields.io/badge/JWT-Authentication-blue)
+![Gradle](https://img.shields.io/badge/Gradle-Build-green)
 ---
 
 # 📖 Giới thiệu
@@ -151,6 +156,19 @@ Linux
 | ... | Thành viên khác | Quản lý thiết bị |
 | ... | Thành viên khác | Mobile App |
 | ... | Thành viên khác | Database |
+
+---
+
+# 📸 Một số hình ảnh
+
+(Thêm ảnh giao diện Android)
+
+(Thêm ERD)
+
+(Thêm Use Case)
+<img width="945" height="755" alt="image" src="https://github.com/user-attachments/assets/1ac28186-4247-4aa3-9f56-1838082d0d44" />
+
+(Thêm Activity Diagram)
 
 ---
 
@@ -1963,3 +1981,6 @@ Chỉ cho phép Admin hoặc Người dùng sở hữu xem chữ ký của họ.
 | 70 | GET | `/api/admin/hop-dong/{id}/chu-ky` | Lấy thông tin chữ ký điện tử | ADMIN |
 | — | GET | `/uploads/qrcode/{file}.png` | Truy cập ảnh QR (static) | Public |
 
+## License
+
+This project was developed for educational purposes.
