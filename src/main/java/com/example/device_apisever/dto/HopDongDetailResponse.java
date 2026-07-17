@@ -33,6 +33,20 @@ public class HopDongDetailResponse {
     private BigDecimal phiPhatSinh;
     private Integer phuongThucThanhToan;
 
+    // Thanh lý trước hạn
+    private BigDecimal phiThanhLyTruocHan;
+    private String lyDoThanhLy;
+    private LocalDateTime ngayYeuCauThanhLy;
+    private String lyDoTuChoiThanhLy;
+
+    // Gia hạn hợp đồng
+    private Integer soThangGiaHan;
+    private BigDecimal tienThueGiaHan;
+    private LocalDateTime ngayDuKienTraGoc;
+    private String lyDoGiaHan;
+    private Boolean daGiaHan;
+    private String lyDoTuChoiGiaHan;
+
     // Thông tin khách hàng (Bên B)
     private KhachHangInfo khachHang;
 

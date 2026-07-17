@@ -5,6 +5,8 @@ import com.example.device_apisever.dto.request.UpdateTrangThaiHopDongRequest;
 import com.example.device_apisever.dto.response.AdminHopDongResponse;
 import com.example.device_apisever.dto.response.ChiTietHopDongAdminResponse;
 import com.example.device_apisever.dto.response.ChuKyDienTuResponse;
+import com.example.device_apisever.dto.DuyetThanhLyRequest;
+import com.example.device_apisever.dto.DuyetGiaHanRequest;
 import com.example.device_apisever.service.AdminHopDongService;
 import com.example.device_apisever.config.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -80,5 +82,21 @@ public class AdminHopDongController {
 
         ChuKyDienTuResponse response = adminHopDongService.getChuKyKhachHang(id, currentUserId, isAdmin);
         return ResponseEntity.ok(ApiResponse.ok("Lấy chữ ký thành công", response));
+    }
+
+    @PutMapping("/{id}/duyet-thanh-ly")
+    public ResponseEntity<ApiResponse<Void>> duyetThanhLy(
+            @PathVariable Integer id,
+            @Valid @RequestBody DuyetThanhLyRequest request) {
+        adminHopDongService.duyetThanhLy(id, request);
+        return ResponseEntity.ok(ApiResponse.ok("Cập nhật thành công", null));
+    }
+
+    @PutMapping("/{id}/duyet-gia-han")
+    public ResponseEntity<ApiResponse<Void>> duyetGiaHan(
+            @PathVariable Integer id,
+            @Valid @RequestBody DuyetGiaHanRequest request) {
+        adminHopDongService.duyetGiaHan(id, request);
+        return ResponseEntity.ok(ApiResponse.ok("Cập nhật thành công", null));
     }
 }

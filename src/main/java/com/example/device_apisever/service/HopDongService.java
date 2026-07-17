@@ -405,9 +405,13 @@ public class HopDongService {
         }
         // Thanh toán nợ (trạng thái 10 → 12)
         else if (hd.getTrangThaiId() == 10) {
+            BigDecimal phiThanhLy = hd.getPhiThanhLyTruocHan() != null ? hd.getPhiThanhLyTruocHan() : BigDecimal.ZERO;
+            BigDecimal tienGiaHan = hd.getTienThueGiaHan() != null ? hd.getTienThueGiaHan() : BigDecimal.ZERO;
             BigDecimal soTienNo = hd.getTongTienThue()
                     .add(hd.getPhiBoiThuong())
-                    .subtract(hd.getTienCoc());
+                    .subtract(hd.getTienCoc())
+                    .add(phiThanhLy)
+                    .add(tienGiaHan);
 
             ThanhToan tt = ThanhToan.builder()
                     .hopDongId(hopDongId)
@@ -596,6 +600,16 @@ public class HopDongService {
                 .lyDoHuy(hd.getLyDoHuy())
                 .phiPhatSinh(hd.getPhiBoiThuong())
                 .phuongThucThanhToan(hd.getPhuongThucThanhToan())
+                .phiThanhLyTruocHan(hd.getPhiThanhLyTruocHan())
+                .lyDoThanhLy(hd.getLyDoThanhLy())
+                .ngayYeuCauThanhLy(hd.getNgayYeuCauThanhLy())
+                .lyDoTuChoiThanhLy(hd.getLyDoTuChoiThanhLy())
+                .soThangGiaHan(hd.getSoThangGiaHan())
+                .tienThueGiaHan(hd.getTienThueGiaHan())
+                .ngayDuKienTraGoc(hd.getNgayDuKienTraGoc())
+                .lyDoGiaHan(hd.getLyDoGiaHan())
+                .daGiaHan(hd.getDaGiaHan())
+                .lyDoTuChoiGiaHan(hd.getLyDoTuChoiGiaHan())
                 // Khách hàng & chi tiết
                 .khachHang(khInfo)
                 .chiTietThietBi(chiTietResponses)
@@ -611,6 +625,191 @@ public class HopDongService {
                         .phiGianDoanPhanTram(hd.getPhiGianDoanPhanTram())
                         .build())
                 .build();
+    }
+
+    @Transactional
+    public ThanhLyResponse yeuCauThanhLy(String taiKhoan, Integer hopDongId, ThanhLyRequest request) {
+        NguoiDung khach = resolveNguoiDung(taiKhoan);
+        HopDongThue hd = hopDongRepo.findById(hopDongId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hợp đồng không tồn tại"));
+
+        if (!hd.getNguoiDungKhachId().equals(khach.getNguoiDungId())) {
+            throw new BusinessException("Bạn không có quyền thao tác hợp đồng này");
+        }
+        if (hd.getTrangThaiId() != 4) {
+            throw new BusinessException("Chỉ có thể thanh lý khi hợp đồng đang cho thuê");
+        }
+
+        BigDecimal phanTram = cauHinhRepo.findByMaCauHinh("PHI_THANH_LY_PHAN_TRAM")
+                .map(CauHinhHopDong::getGiaTri).orElse(new BigDecimal("15"));
+
+        long days = java.time.Duration.between(LocalDateTime.now(), hd.getNgayDuKienTra()).toDays();
+        int soThangConLai = days <= 0 ? 0 : (int) Math.ceil(days / 30.0);
+
+        List<ChiTietThueThietBi> chiTiets = chiTietRepo.findByHopDongId(hd.getHopDongId());
+        BigDecimal tongGiaThueThang = chiTiets.stream()
+                .map(ct -> ct.getGiaThueThang() != null ? ct.getGiaThueThang() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal tienThueConLai = tongGiaThueThang.multiply(BigDecimal.valueOf(soThangConLai));
+        BigDecimal phiThanhLy = tienThueConLai.multiply(phanTram).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+        hd.setTrangThaiId(13); // Chờ duyệt thanh lý
+        hd.setLyDoThanhLy(request.getLyDoThanhLy());
+        hd.setNgayYeuCauThanhLy(LocalDateTime.now());
+        hd.setPhiThanhLyTruocHan(phiThanhLy);
+        hd.setLyDoTuChoiThanhLy(null);
+        hopDongRepo.save(hd);
+
+        String maHD = String.format("HD-%d-%05d", hd.getNgayLap().getYear(), hd.getHopDongId());
+        try {
+            // Admin notification
+            ThongBaoRequest tbAdmin = new ThongBaoRequest();
+            tbAdmin.setTieuDe("Yêu cầu thanh lý hợp đồng: " + maHD);
+            tbAdmin.setNoiDung("KH " + khach.getHoTen() + " yêu cầu thanh lý HĐ " + maHD + ". Phí dự kiến: " + phiThanhLy + "đ");
+            tbAdmin.setLoaiThongBao(2);
+            tbAdmin.setVaiTroNhanId(1);
+            thongBaoService.taoThongBao(tbAdmin, khach.getNguoiDungId());
+
+            // Thu kho notification
+            ThongBaoRequest tbThuKho = new ThongBaoRequest();
+            tbThuKho.setTieuDe("Yêu cầu thanh lý hợp đồng: " + maHD);
+            tbThuKho.setNoiDung("HĐ " + maHD + " có yêu cầu thanh lý, chờ duyệt");
+            tbThuKho.setLoaiThongBao(2);
+            tbThuKho.setVaiTroNhanId(2);
+            thongBaoService.taoThongBao(tbThuKho, khach.getNguoiDungId());
+        } catch (Exception e) {
+            // Ignore notification error
+        }
+
+        return ThanhLyResponse.builder()
+                .hopDongId(hd.getHopDongId())
+                .trangThai(getTrangThaiName(13))
+                .phiThanhLyDuKien(phiThanhLy)
+                .tienThueConLai(tienThueConLai)
+                .soThangConLai(soThangConLai)
+                .build();
+    }
+
+    @Transactional
+    public void huyYeuCauThanhLy(String taiKhoan, Integer hopDongId) {
+        NguoiDung khach = resolveNguoiDung(taiKhoan);
+        HopDongThue hd = hopDongRepo.findById(hopDongId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hợp đồng không tồn tại"));
+
+        if (!hd.getNguoiDungKhachId().equals(khach.getNguoiDungId())) {
+            throw new BusinessException("Bạn không có quyền thao tác hợp đồng này");
+        }
+        if (hd.getTrangThaiId() != 13) {
+            throw new BusinessException("Hợp đồng không ở trạng thái chờ duyệt thanh lý");
+        }
+
+        hd.setTrangThaiId(4); // Đang cho thuê
+        hd.setLyDoThanhLy(null);
+        hd.setNgayYeuCauThanhLy(null);
+        hd.setPhiThanhLyTruocHan(null);
+        hopDongRepo.save(hd);
+
+        String maHD = String.format("HD-%d-%05d", hd.getNgayLap().getYear(), hd.getHopDongId());
+        try {
+            ThongBaoRequest tbRequest = new ThongBaoRequest();
+            tbRequest.setTieuDe("Hủy yêu cầu thanh lý: " + maHD);
+            tbRequest.setNoiDung("KH " + khach.getHoTen() + " đã hủy yêu cầu thanh lý HĐ " + maHD);
+            tbRequest.setLoaiThongBao(2);
+            tbRequest.setVaiTroNhanId(1); // Admin
+            thongBaoService.taoThongBao(tbRequest, khach.getNguoiDungId());
+        } catch (Exception e) {
+            // Ignore notification error
+        }
+    }
+
+    @Transactional
+    public GiaHanResponse yeuCauGiaHan(String taiKhoan, Integer hopDongId, GiaHanRequest request) {
+        NguoiDung khach = resolveNguoiDung(taiKhoan);
+        HopDongThue hd = hopDongRepo.findById(hopDongId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hợp đồng không tồn tại"));
+
+        if (!hd.getNguoiDungKhachId().equals(khach.getNguoiDungId())) {
+            throw new BusinessException("Bạn không có quyền thao tác hợp đồng này");
+        }
+        if (hd.getTrangThaiId() != 4) {
+            throw new BusinessException("Chỉ có thể gia hạn khi hợp đồng đang cho thuê");
+        }
+        if (hd.getDaGiaHan() != null && hd.getDaGiaHan()) {
+            throw new BusinessException("Hợp đồng này đã được gia hạn. Chỉ được gia hạn 1 lần.");
+        }
+
+        List<ChiTietThueThietBi> chiTiets = chiTietRepo.findByHopDongId(hd.getHopDongId());
+        BigDecimal tongGiaThueThang = chiTiets.stream()
+                .map(ct -> ct.getGiaThueThang() != null ? ct.getGiaThueThang() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal tienThueGiaHan = tongGiaThueThang.multiply(BigDecimal.valueOf(request.getSoThangGiaHan()));
+        LocalDateTime ngayDuKienTraMoi = hd.getNgayDuKienTra().plusMonths(request.getSoThangGiaHan());
+
+        hd.setTrangThaiId(15); // Chờ duyệt gia hạn
+        hd.setSoThangGiaHan(request.getSoThangGiaHan());
+        hd.setTienThueGiaHan(tienThueGiaHan);
+        hd.setNgayDuKienTraGoc(hd.getNgayDuKienTra());
+        hd.setNgayYeuCauGiaHan(LocalDateTime.now());
+        hd.setLyDoGiaHan(request.getLyDoGiaHan());
+        hd.setLyDoTuChoiGiaHan(null);
+        hopDongRepo.save(hd);
+
+        String maHD = String.format("HD-%d-%05d", hd.getNgayLap().getYear(), hd.getHopDongId());
+        try {
+            ThongBaoRequest tbRequest = new ThongBaoRequest();
+            tbRequest.setTieuDe("Yêu cầu gia hạn hợp đồng: " + maHD);
+            tbRequest.setNoiDung("KH " + khach.getHoTen() + " yêu cầu gia hạn HĐ " + maHD 
+                    + " thêm " + request.getSoThangGiaHan() + " tháng. Tiền thuê thêm: " + tienThueGiaHan + "đ");
+            tbRequest.setLoaiThongBao(2);
+            tbRequest.setVaiTroNhanId(1); // Admin
+            thongBaoService.taoThongBao(tbRequest, khach.getNguoiDungId());
+        } catch (Exception e) {
+            // Ignore
+        }
+
+        return GiaHanResponse.builder()
+                .hopDongId(hd.getHopDongId())
+                .trangThai(getTrangThaiName(15))
+                .soThangGiaHan(request.getSoThangGiaHan())
+                .tienThueGiaHan(tienThueGiaHan)
+                .ngayDuKienTraMoi(ngayDuKienTraMoi)
+                .build();
+    }
+
+    @Transactional
+    public void huyYeuCauGiaHan(String taiKhoan, Integer hopDongId) {
+        NguoiDung khach = resolveNguoiDung(taiKhoan);
+        HopDongThue hd = hopDongRepo.findById(hopDongId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hợp đồng không tồn tại"));
+
+        if (!hd.getNguoiDungKhachId().equals(khach.getNguoiDungId())) {
+            throw new BusinessException("Bạn không có quyền thao tác hợp đồng này");
+        }
+        if (hd.getTrangThaiId() != 15) {
+            throw new BusinessException("Hợp đồng không ở trạng thái chờ duyệt gia hạn");
+        }
+
+        hd.setTrangThaiId(4); // Đang cho thuê
+        hd.setSoThangGiaHan(0);
+        hd.setTienThueGiaHan(BigDecimal.ZERO);
+        hd.setNgayDuKienTraGoc(null);
+        hd.setNgayYeuCauGiaHan(null);
+        hd.setLyDoGiaHan(null);
+        hopDongRepo.save(hd);
+
+        String maHD = String.format("HD-%d-%05d", hd.getNgayLap().getYear(), hd.getHopDongId());
+        try {
+            ThongBaoRequest tbRequest = new ThongBaoRequest();
+            tbRequest.setTieuDe("Hủy yêu cầu gia hạn: " + maHD);
+            tbRequest.setNoiDung("KH " + khach.getHoTen() + " đã hủy yêu cầu gia hạn HĐ " + maHD);
+            tbRequest.setLoaiThongBao(2);
+            tbRequest.setVaiTroNhanId(1); // Admin
+            thongBaoService.taoThongBao(tbRequest, khach.getNguoiDungId());
+        } catch (Exception e) {
+            // Ignore
+        }
     }
 
     /**

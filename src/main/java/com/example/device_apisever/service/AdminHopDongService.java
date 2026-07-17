@@ -2,6 +2,9 @@ package com.example.device_apisever.service;
 
 import com.example.device_apisever.dto.request.UpdateTrangThaiHopDongRequest;
 import com.example.device_apisever.dto.response.*;
+import com.example.device_apisever.dto.DuyetThanhLyRequest;
+import com.example.device_apisever.dto.DuyetGiaHanRequest;
+import com.example.device_apisever.dto.ThongBaoRequest;
 import com.example.device_apisever.entity.*;
 import com.example.device_apisever.repository.*;
 import com.example.device_apisever.exception.ResourceNotFoundException;
@@ -30,6 +33,7 @@ public class AdminHopDongService {
     private final TrangThaiHopDongRepository trangThaiHopDongRepository;
     private final TinhTrangThietBiRepository tinhTrangThietBiRepository;
     private final S3StorageService s3StorageService;
+    private final ThongBaoService thongBaoService;
 
     public AdminHopDongService(HopDongThueRepository hopDongThueRepository,
                                ChiTietThueThietBiRepository chiTietThueThietBiRepository,
@@ -41,7 +45,8 @@ public class AdminHopDongService {
                                NguoiDungRepository nguoiDungRepository,
                                TrangThaiHopDongRepository trangThaiHopDongRepository,
                                TinhTrangThietBiRepository tinhTrangThietBiRepository,
-                               S3StorageService s3StorageService) {
+                               S3StorageService s3StorageService,
+                               ThongBaoService thongBaoService) {
         this.hopDongThueRepository = hopDongThueRepository;
         this.chiTietThueThietBiRepository = chiTietThueThietBiRepository;
         this.lichSuBaoTriRepository = lichSuBaoTriRepository;
@@ -53,6 +58,7 @@ public class AdminHopDongService {
         this.trangThaiHopDongRepository = trangThaiHopDongRepository;
         this.tinhTrangThietBiRepository = tinhTrangThietBiRepository;
         this.s3StorageService = s3StorageService;
+        this.thongBaoService = thongBaoService;
     }
 
     public Page<AdminHopDongResponse> getDanhSachHopDong(String q, LocalDateTime startDate, LocalDateTime endDate,
@@ -302,5 +308,147 @@ public class AdminHopDongService {
             category = "work";
         }
         return s3StorageService.getPublicUrlByCategory(category, fileName);
+    }
+
+    @Transactional
+    public void duyetThanhLy(Integer hopDongId, DuyetThanhLyRequest request) {
+        HopDongThue hd = hopDongThueRepository.findById(hopDongId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hợp đồng ID: " + hopDongId));
+
+        if (hd.getTrangThaiId() != 13) {
+            throw new IllegalArgumentException("Hợp đồng không ở trạng thái chờ duyệt thanh lý");
+        }
+
+        String maHD = String.format("HD-%d-%05d", hd.getNgayLap().getYear(), hd.getHopDongId());
+
+        if (request.getDongY()) {
+            hd.setTrangThaiId(8); // Đã thu hồi TB - Chờ thủ kho thu hồi
+            if (hd.getNgayTraThucTe() == null) {
+                hd.setNgayTraThucTe(LocalDateTime.now());
+            }
+            hopDongThueRepository.save(hd);
+
+            // Gửi thông báo
+            try {
+                // To KH
+                ThongBaoRequest tbKh = new ThongBaoRequest();
+                tbKh.setTieuDe("Duyệt thanh lý hợp đồng: " + maHD);
+                tbKh.setNoiDung("Yêu cầu thanh lý HĐ " + maHD + " đã duyệt. Vui lòng chuẩn bị trả thiết bị.");
+                tbKh.setLoaiThongBao(1);
+                tbKh.setNguoiDungNhanId(hd.getNguoiDungKhachId());
+                thongBaoService.taoThongBao(tbKh, 1);
+
+                // To Thủ kho
+                ThongBaoRequest tbTk = new ThongBaoRequest();
+                tbTk.setTieuDe("Hợp đồng duyệt thanh lý: " + maHD);
+                tbTk.setNoiDung("HĐ " + maHD + " đã duyệt thanh lý. Chuẩn bị thu hồi thiết bị.");
+                tbTk.setLoaiThongBao(2);
+                tbTk.setVaiTroNhanId(2);
+                thongBaoService.taoThongBao(tbTk, 1);
+
+                // To KTV
+                ThongBaoRequest tbKtv = new ThongBaoRequest();
+                tbKtv.setTieuDe("Hợp đồng duyệt thanh lý: " + maHD);
+                tbKtv.setNoiDung("HĐ " + maHD + " thanh lý, chuẩn bị kiểm tra thiết bị sau thu hồi.");
+                tbKtv.setLoaiThongBao(2);
+                tbKtv.setVaiTroNhanId(3);
+                thongBaoService.taoThongBao(tbKtv, 1);
+            } catch (Exception e) {
+                // Ignore notification errors
+            }
+        } else {
+            if (request.getLyDoTuChoi() == null || request.getLyDoTuChoi().trim().isEmpty()) {
+                throw new IllegalArgumentException("Vui lòng nhập lý do từ chối");
+            }
+            hd.setTrangThaiId(4); // Quay lại Đang cho thuê
+            hd.setLyDoTuChoiThanhLy(request.getLyDoTuChoi());
+            hd.setPhiThanhLyTruocHan(null);
+            hd.setLyDoThanhLy(null);
+            hd.setNgayYeuCauThanhLy(null);
+            hopDongThueRepository.save(hd);
+
+            // Gửi thông báo to KH
+            try {
+                ThongBaoRequest tbKh = new ThongBaoRequest();
+                tbKh.setTieuDe("Từ chối thanh lý hợp đồng: " + maHD);
+                tbKh.setNoiDung("Yêu cầu thanh lý HĐ " + maHD + " bị từ chối. Lý do: " + request.getLyDoTuChoi());
+                tbKh.setLoaiThongBao(1);
+                tbKh.setNguoiDungNhanId(hd.getNguoiDungKhachId());
+                thongBaoService.taoThongBao(tbKh, 1);
+            } catch (Exception e) {
+                // Ignore
+            }
+        }
+    }
+
+    @Transactional
+    public void duyetGiaHan(Integer hopDongId, DuyetGiaHanRequest request) {
+        HopDongThue hd = hopDongThueRepository.findById(hopDongId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hợp đồng ID: " + hopDongId));
+
+        if (hd.getTrangThaiId() != 15) {
+            throw new IllegalArgumentException("Hợp đồng không ở trạng thái chờ duyệt gia hạn");
+        }
+
+        String maHD = String.format("HD-%d-%05d", hd.getNgayLap().getYear(), hd.getHopDongId());
+
+        if (request.getDongY()) {
+            LocalDateTime ngayMoi = hd.getNgayDuKienTra().plusMonths(hd.getSoThangGiaHan());
+            hd.setNgayDuKienTra(ngayMoi);
+            
+            BigDecimal tienThueGiaHan = hd.getTienThueGiaHan() != null ? hd.getTienThueGiaHan() : BigDecimal.ZERO;
+            hd.setTongTienThue(hd.getTongTienThue().add(tienThueGiaHan));
+            hd.setDaGiaHan(true);
+            hd.setTrangThaiId(4); // Trở lại Đang cho thuê
+            hopDongThueRepository.save(hd);
+
+            // Gửi thông báo
+            try {
+                java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                String ngayStr = ngayMoi.format(dtf);
+
+                // To KH
+                ThongBaoRequest tbKh = new ThongBaoRequest();
+                tbKh.setTieuDe("Duyệt gia hạn hợp đồng: " + maHD);
+                tbKh.setNoiDung("HĐ " + maHD + " đã gia hạn thêm " + hd.getSoThangGiaHan() + " tháng! Hạn trả mới: " + ngayStr);
+                tbKh.setLoaiThongBao(1);
+                tbKh.setNguoiDungNhanId(hd.getNguoiDungKhachId());
+                thongBaoService.taoThongBao(tbKh, 1);
+
+                // To Thủ kho
+                ThongBaoRequest tbTk = new ThongBaoRequest();
+                tbTk.setTieuDe("Hợp đồng gia hạn: " + maHD);
+                tbTk.setNoiDung("HĐ " + maHD + " đã gia hạn thêm " + hd.getSoThangGiaHan() + " tháng. Ngày trả mới: " + ngayStr);
+                tbTk.setLoaiThongBao(2);
+                tbTk.setVaiTroNhanId(2);
+                thongBaoService.taoThongBao(tbTk, 1);
+            } catch (Exception e) {
+                // Ignore
+            }
+        } else {
+            if (request.getLyDoTuChoi() == null || request.getLyDoTuChoi().trim().isEmpty()) {
+                throw new IllegalArgumentException("Vui lòng nhập lý do từ chối");
+            }
+            hd.setTrangThaiId(4); // Quay lại Đang cho thuê
+            hd.setLyDoTuChoiGiaHan(request.getLyDoTuChoi());
+            hd.setSoThangGiaHan(0);
+            hd.setTienThueGiaHan(BigDecimal.ZERO);
+            hd.setNgayDuKienTraGoc(null);
+            hd.setLyDoGiaHan(null);
+            hd.setNgayYeuCauGiaHan(null);
+            hopDongThueRepository.save(hd);
+
+            // Gửi thông báo to KH
+            try {
+                ThongBaoRequest tbKh = new ThongBaoRequest();
+                tbKh.setTieuDe("Từ chối gia hạn hợp đồng: " + maHD);
+                tbKh.setNoiDung("Yêu cầu gia hạn HĐ " + maHD + " bị từ chối. Lý do: " + request.getLyDoTuChoi());
+                tbKh.setLoaiThongBao(1);
+                tbKh.setNguoiDungNhanId(hd.getNguoiDungKhachId());
+                thongBaoService.taoThongBao(tbKh, 1);
+            } catch (Exception e) {
+                // Ignore
+            }
+        }
     }
 }

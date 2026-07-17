@@ -134,6 +134,52 @@ public class HopDongController {
     }
 
     /**
+     * POST /api/hop-dong/{id}/thanh-ly — Yêu cầu thanh lý trước hạn
+     */
+    @PostMapping("/{id}/thanh-ly")
+    public ResponseEntity<ApiResponse<ThanhLyResponse>> yeuCauThanhLy(
+            Authentication auth,
+            @PathVariable Integer id,
+            @Valid @RequestBody ThanhLyRequest request) {
+        ThanhLyResponse res = hopDongService.yeuCauThanhLy(auth.getName(), id, request);
+        return ResponseEntity.ok(ApiResponse.ok("Đã gửi yêu cầu thanh lý", res));
+    }
+
+    /**
+     * POST /api/hop-dong/{id}/huy-thanh-ly — Hủy yêu cầu thanh lý trước hạn
+     */
+    @PostMapping("/{id}/huy-thanh-ly")
+    public ResponseEntity<ApiResponse<Void>> huyYeuCauThanhLy(
+            Authentication auth,
+            @PathVariable Integer id) {
+        hopDongService.huyYeuCauThanhLy(auth.getName(), id);
+        return ResponseEntity.ok(ApiResponse.ok("Đã hủy yêu cầu thanh lý", null));
+    }
+
+    /**
+     * POST /api/hop-dong/{id}/gia-han — Yêu cầu gia hạn hợp đồng
+     */
+    @PostMapping("/{id}/gia-han")
+    public ResponseEntity<ApiResponse<GiaHanResponse>> yeuCauGiaHan(
+            Authentication auth,
+            @PathVariable Integer id,
+            @Valid @RequestBody GiaHanRequest request) {
+        GiaHanResponse res = hopDongService.yeuCauGiaHan(auth.getName(), id, request);
+        return ResponseEntity.ok(ApiResponse.ok("Đã gửi yêu cầu gia hạn", res));
+    }
+
+    /**
+     * POST /api/hop-dong/{id}/huy-gia-han — Hủy yêu cầu gia hạn hợp đồng
+     */
+    @PostMapping("/{id}/huy-gia-han")
+    public ResponseEntity<ApiResponse<Void>> huyYeuCauGiaHan(
+            Authentication auth,
+            @PathVariable Integer id) {
+        hopDongService.huyYeuCauGiaHan(auth.getName(), id);
+        return ResponseEntity.ok(ApiResponse.ok("Đã hủy yêu cầu gia hạn", null));
+    }
+
+    /**
      * POST /api/hop-dong/{id}/thanh-toan-demo — Demo thanh toán (cọc hoặc nợ)
      */
     @PostMapping("/{id}/thanh-toan-demo")

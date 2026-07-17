@@ -116,9 +116,47 @@ public class HopDongThue {
     @Column(name = "LyDoHuy", length = 500)
     private String lyDoHuy;
 
+    // ── Thanh lý trước hạn ──
+    @Column(name = "PhiThanhLyTruocHan", precision = 18, scale = 2)
+    private BigDecimal phiThanhLyTruocHan;
+
+    @Column(name = "LyDoThanhLy", length = 500)
+    private String lyDoThanhLy;
+
+    @Column(name = "NgayYeuCauThanhLy")
+    private LocalDateTime ngayYeuCauThanhLy;
+
+    @Column(name = "LyDoTuChoiThanhLy", length = 500)
+    private String lyDoTuChoiThanhLy;
+
+    // ── Gia hạn hợp đồng ──
+    @Column(name = "SoThangGiaHan")
+    private Integer soThangGiaHan;
+
+    @Column(name = "TienThueGiaHan", precision = 18, scale = 2)
+    private BigDecimal tienThueGiaHan;
+
+    @Column(name = "NgayDuKienTraGoc")
+    private LocalDateTime ngayDuKienTraGoc;
+
+    @Column(name = "NgayYeuCauGiaHan")
+    private LocalDateTime ngayYeuCauGiaHan;
+
+    @Column(name = "LyDoGiaHan", length = 500)
+    private String lyDoGiaHan;
+
+    @Column(name = "DaGiaHan", nullable = false)
+    private Boolean daGiaHan;
+
+    @Column(name = "LyDoTuChoiGiaHan", length = 500)
+    private String lyDoTuChoiGiaHan;
+
     @PrePersist
     protected void onCreate() {
         if (ngayLap == null) ngayLap = LocalDateTime.now();
+        if (daGiaHan == null) daGiaHan = false;
+        if (soThangGiaHan == null) soThangGiaHan = 0;
+        if (tienThueGiaHan == null) tienThueGiaHan = BigDecimal.ZERO;
         if (tienCoc == null) tienCoc = BigDecimal.ZERO;
         if (tongTienThue == null) tongTienThue = BigDecimal.ZERO;
         if (phiBoiThuong == null) phiBoiThuong = BigDecimal.ZERO;
